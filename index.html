@@ -125,6 +125,9 @@
       font-weight: 700;
       margin-bottom: 0;
     }
+    .step-desc {
+      display: none;
+    }
     .page {
       display: none;
       padding: 18px;
@@ -319,6 +322,13 @@
       font-weight: 600;
       line-height: 1.45;
     }
+    .segment-actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
     .preview-block {
       margin-top: 12px;
       border: 1px solid var(--line);
@@ -326,6 +336,117 @@
       background: #0f1824;
       overflow: hidden;
       max-width: 280px;
+    }
+    .segment-media-row {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 0.9fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+    .segment-media-row .preview-block {
+      margin-top: 0;
+      max-width: none;
+    }
+    .risk-card {
+      margin-top: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 214px;
+    }
+    .risk-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .risk-tag {
+      background: rgba(36,93,156,0.10);
+      border: 1px solid rgba(36,93,156,0.18);
+      color: #315372;
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .template-score-row {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .template-score-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(36,93,156,0.18);
+      background: rgba(255,255,255,0.96);
+      color: #173f71;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: default;
+    }
+    .template-score-tip {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: calc(100% + 8px);
+      width: min(360px, 70vw);
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(16,35,59,0.14);
+      background: rgba(255,255,255,0.99);
+      box-shadow: 0 16px 36px rgba(16,35,59,0.16);
+      color: #17324f;
+      z-index: 20;
+      line-height: 1.45;
+      white-space: normal;
+    }
+    .template-score-pill:hover .template-score-tip {
+      display: block;
+    }
+    .template-score-tip .tip-title {
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: #10233b;
+    }
+    .template-score-tip .tip-line {
+      font-size: 12px;
+      color: #315372;
+      margin-top: 2px;
+    }
+    .formula-line {
+      margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #29496a;
+    }
+    .formula-key {
+      color: #10233b;
+      font-weight: 700;
+    }
+    .formula-weight {
+      color: #8f4a14;
+      font-weight: 800;
+    }
+    .formula-value {
+      color: #1f6c45;
+      font-weight: 800;
+    }
+    .formula-contrib {
+      color: #245d9c;
+      font-weight: 800;
+    }
+    .formula-note {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #6a8098;
+      line-height: 1.4;
     }
     .preview-head {
       display: flex;
@@ -364,6 +485,11 @@
       display: block;
       border-radius: 10px;
       border: 1px solid var(--line);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
     }
     .trace {
       display: flex;
@@ -431,6 +557,9 @@
       background: rgba(236,244,253,0.88);
       position: sticky;
       top: 0;
+    }
+    .segment-ranking-wrap {
+      max-height: 68vh;
     }
     .template-select {
       display: grid;
@@ -595,7 +724,8 @@
     }
     @media (max-width: 860px) {
       .step-nav { grid-template-columns: 1fr 1fr; }
-      .toolbar, .template-select, .grid, .edl-grid { grid-template-columns: 1fr; }
+      .toolbar, .template-select, .grid, .edl-grid, .split { grid-template-columns: 1fr; }
+      .segment-media-row { grid-template-columns: 1fr; }
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -927,19 +1057,37 @@
       const avgTotal = usable.length
         ? usable.reduce((acc, s) => acc + Number(((s.editor_mvp || {}).total_score) || 0), 0) / usable.length
         : 0;
+      const wideCount = usable.filter((s) => String(((s.editor_mvp || {}).shot_size_mvp) || '').toLowerCase().includes('wide')).length;
+      const closeCount = usable.filter((s) => String(((s.editor_mvp || {}).shot_size_mvp) || '').toLowerCase().includes('close')).length;
+      const subjectPreview = usable
+        .map((s) => String(((s.editor_mvp || {}).primary_subject) || ''))
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(' / ') || '未知主体 / unknown subject';
       const recommendation = templateScores[0] || {};
-      return [
+      const trace = [
         {
           title: '素材盘点 / Footage Inventory',
           detail: `共读取 ${segments.length} 个片段，其中 ${usable.length} 个片段进入可剪辑候选。平均总分 ${avgTotal.toFixed(1)}。`,
         },
         {
-          title: '最终推荐 / Recommendation',
-          detail: recommendation.template_id
-            ? `推荐 ${recommendation.template_id} ${recommendation.label || ''}，当前评分 ${recommendation.score}。`
-            : '当前没有可用模板推荐结果。',
+          title: '内容观察 / Content Signal',
+          detail: `主体线索集中在 ${subjectPreview}。近景倾向 ${closeCount} 段，宽景倾向 ${wideCount} 段，说明素材同时包含叙事主体和环境镜头。`,
         },
       ];
+      safeArray(templateScores).forEach((row) => {
+        trace.push({
+          title: `${row.template_id || ''} 评分 / Score`,
+          detail: `得分 ${row.score}，原因：${row.reason || row.why_fit || ''}`,
+        });
+      });
+      if (recommendation.template_id) {
+        trace.push({
+          title: '最终推荐 / Recommendation',
+          detail: `推荐 ${recommendation.template_id} ${recommendation.label || ''}，因为它在当前规则下得分最高，且与素材结构最匹配。`,
+        });
+      }
+      return trace;
     }
 
     function loadEdlDetails(payload, segmentMap) {
@@ -972,6 +1120,8 @@
         'template_scores.json',
         'template_outputs/template_scores.json',
       ]);
+      const templateRenderingsSeed = { ...(indexObj.template_renderings || {}) };
+      const segmentTemplateScoresMap = templateRenderingsSeed.segment_template_scores || {};
       const segments = [];
       for (const seg of safeArray(indexObj.segments)) {
         const frameUrls = [];
@@ -979,16 +1129,24 @@
           const entry = findZipEntry(framePath);
           if (entry) frameUrls.push(await objectUrlForEntry(entry));
         }
-        segments.push({
+        const segId = String(seg.segment_id || '');
+        const highlightWindows = safeArray(seg.highlight_windows);
+        const primaryHighlight = seg.primary_highlight || highlightWindows[0] || null;
+        const enrichedSeg = {
           ...seg,
           frame_urls: frameUrls,
-          editor_mvp: seg.editor_mvp || fallbackEditorMvp(seg),
+          primary_highlight: primaryHighlight,
+          template_segment_scores: segmentTemplateScoresMap[segId] || {},
           source_video_url: state.sourceVideoUrl,
+        };
+        segments.push({
+          ...enrichedSeg,
+          editor_mvp: seg.editor_mvp || fallbackEditorMvp(enrichedSeg),
         });
       }
 
       const segmentMap = Object.fromEntries(segments.map((seg) => [String(seg.segment_id || ''), seg]));
-      const templateRenderings = { ...(indexObj.template_renderings || {}) };
+      const templateRenderings = templateRenderingsSeed;
       if (templateMatchAnalysis && typeof templateMatchAnalysis === 'object') {
         templateRenderings.analysis = templateMatchAnalysis;
       }
@@ -1028,11 +1186,14 @@
         ]) || out._edlEntry || null;
         const videoUrl = videoEntry ? await objectUrlForEntry(videoEntry) : '';
         const edlPayload = edlEntry ? JSON.parse(await edlEntry.async('string')) : null;
+        const edl = loadEdlDetails(edlPayload, segmentMap);
         outputs.push({
           ...out,
           label: out.label || (safeArray(templateRenderings.scores).find((row) => String(row.template_id || '') === templateId) || {}).label || templateId,
           video_url: videoUrl,
-          edl: loadEdlDetails(edlPayload, segmentMap),
+          duration_s: out.duration_s != null ? out.duration_s : safeArray(edl.nodes).reduce((acc, node) => acc + Number(node.duration_s || 0), 0),
+          node_count: out.node_count != null ? out.node_count : safeArray(edl.nodes).length,
+          edl,
         });
       }
       templateRenderings.outputs = outputs;
@@ -1073,12 +1234,12 @@
       const segs = safeArray(bundle.segments);
       const hasHighlights = segs.some((seg) => !!seg.primary_highlight);
       const step1Notice = hasHighlights
-        ? `<div class="notice ok">当前结果包已经包含高光窗口，可直接在小窗和大窗中循环预览对应时段。</div>`
-        : `<div class="notice warn">当前结果包未包含可用高光窗口。</div>`;
+        ? `<div class="notice ok">当前结果包的高光窗口已经进入索引，可直接在小窗和大窗中循环预览对应时段。</div>`
+        : `<div class="notice warn">当前结果包中没有可用高光窗口，说明这轮索引还没有写入高光片段结果。</div>`;
       root.innerHTML = `
         <div class="panel">
           <div class="section-title">Step 1 · 分段理解与高光片段提取</div>
-          <div class="section-sub">先看原视频，再看每个 segment 的理解摘要和高光窗口。静态公网版不依赖任何后端接口。</div>
+          <div class="section-sub">先看原视频，再看每个 segment 的双语理解、动作链、场景观察，以及高光窗口是否已经提取完成。</div>
           <video id="step1SourcePlayer" class="hero-video" controls preload="metadata" src="${esc(video.media_url || '')}"></video>
           <div class="cards">
             <div class="stat"><div class="k">Segments</div><div class="v">${segs.length}</div></div>
@@ -1090,7 +1251,7 @@
         </div>
         <div class="panel">
           <div class="section-title">Segment Cards</div>
-          <div class="section-sub">逐段查看双语理解、动作峰值和高光原因。</div>
+          <div class="section-sub">逐段查看 caption、动作、场景、高光、最小动作区间与模板适配提示。</div>
           <div class="list">
             ${segs.map(renderSegmentCard).join('')}
           </div>
@@ -1102,12 +1263,15 @@
     function renderSegmentCard(seg) {
       const editor = seg.editor_mvp || {};
       const ph = seg.primary_highlight || null;
+      const minimalAction = ph && ph.minimal_action_window ? ph.minimal_action_window : null;
+      const editorialRisk = ph && ph.editorial_risk ? ph.editorial_risk : null;
+      const templateScores = seg.template_segment_scores || {};
       const previewUrl = seg.source_video_url || '';
       const loopStart = Number(ph ? (ph.global_start_s || ph.start_s || 0) : (seg.global_start_s || 0));
       const loopEnd = Number(ph ? (ph.global_end_s || ph.end_s || 0) : (seg.global_end_s || 0));
       const previewLabel = ph ? 'Highlight Preview' : 'Source Segment Preview';
       const previewTime = `${fmtSec(loopStart)} - ${fmtSec(loopEnd)}`;
-      const previewBlock = previewUrl ? `
+      const highlightPreviewBlock = previewUrl ? `
         <div class="preview-block">
           <div class="preview-head">
             <span>${esc(previewLabel)}</span>
@@ -1118,22 +1282,120 @@
         </div>
       ` : (safeArray(seg.frame_urls).length
         ? `<div class="thumbs">${safeArray(seg.frame_urls).slice(0, 3).map((url) => `<img src="${esc(url)}" alt="frame" />`).join('')}</div>`
-        : `<div class="preview-block"><div class="preview-empty">暂无预览</div></div>`);
+        : `<div class="preview-block"><div class="preview-empty">暂无高光或片段预览</div></div>`);
+      const actionLoopStart = Number(minimalAction ? (minimalAction.global_start_s || minimalAction.start_s || loopStart) : 0);
+      const actionLoopEnd = Number(minimalAction ? (minimalAction.global_end_s || minimalAction.end_s || loopEnd) : 0);
+      const actionPreviewTime = minimalAction ? `${fmtSec(actionLoopStart)} - ${fmtSec(actionLoopEnd)}` : '未提供';
+      const actionPreviewBlock = previewUrl ? `
+        <div class="preview-block">
+          <div class="preview-head">
+            <span>Minimal Action Preview</span>
+            <span>${esc(actionPreviewTime)}</span>
+          </div>
+          ${minimalAction ? `
+            <video class="preview-video loop-preview" src="${esc(previewUrl)}" autoplay muted playsinline preload="metadata"
+              data-loop-start="${actionLoopStart}" data-loop-end="${actionLoopEnd}" data-title="${esc(`Minimal Action Preview ${actionPreviewTime}`)}"></video>
+          ` : `<div class="preview-empty">暂无最小动作区间</div>`}
+        </div>
+      ` : `<div class="preview-block"><div class="preview-empty">暂无最小动作区间预览</div></div>`;
       const modelBreakdown = ph && ph.model_score_breakdown ? ph.model_score_breakdown : null;
+      const renderFormulaLine = (line) => {
+        const raw = String(line || '');
+        const finalParts = raw.match(/^final_fit_score = base_sum\(([+-]?\d+(?:\.\d+)?)\)\s+\+\s+candidate_bonus\(([+-]?\d+(?:\.\d+)?)\)\s+\+\s+role_bonus\(([+-]?\d+(?:\.\d+)?)\)\s+-\s+risk_penalty\(([+-]?\d+(?:\.\d+)?)\)\s+=\s+([+-]?\d+(?:\.\d+)?)/);
+        if (finalParts) {
+          return `
+            <div class="formula-line">
+              <span class="formula-key">final_fit_score</span> =
+              <span class="formula-key">base_sum</span>(<span class="formula-contrib">${esc(finalParts[1])}</span>)
+              +
+              <span class="formula-key">candidate_bonus</span>(<span class="formula-weight">${esc(finalParts[2])}</span>)
+              +
+              <span class="formula-key">role_bonus</span>(<span class="formula-weight">${esc(finalParts[3])}</span>)
+              -
+              <span class="formula-key">risk_penalty</span>(<span class="formula-weight">${esc(finalParts[4])}</span>)
+              =
+              <span class="formula-contrib">${esc(finalParts[5])}</span>
+            </div>
+          `;
+        }
+        const displayParts = raw.match(/^display_score_100 = clamp\(final_fit_score, 0, 1\) x 100 = ([+-]?\d+(?:\.\d+)?)/);
+        if (displayParts) {
+          return `
+            <div class="formula-line">
+              <span class="formula-key">display_score_100</span> =
+              <span class="formula-key">clamp(final_fit_score, 0, 1)</span>
+              x 100 =
+              <span class="formula-contrib">${esc(displayParts[1])}</span>
+            </div>
+          `;
+        }
+        const parts = raw.match(/^([^:]+):\s*([+-]?\d+(?:\.\d+)?)\s*x\s*([+-]?\d+(?:\.\d+)?)\s*=\s*([+-]?\d+(?:\.\d+)?)/);
+        if (!parts) return `<div class="formula-note">${esc(raw)}</div>`;
+        return `
+          <div class="formula-line">
+            <span class="formula-key">${esc(parts[1])}</span>:
+            <span class="formula-weight">${esc(parts[2])}</span>
+            x
+            <span class="formula-value">${esc(parts[3])}</span>
+            =
+            <span class="formula-contrib">${esc(parts[4])}</span>
+          </div>
+        `;
+      };
       const modelBreakdownBlock = modelBreakdown ? `
         <div class="table-wrap" style="margin-top:12px;">
           <table class="table">
-            <thead><tr><th colspan="2">Gemini 原始高光评分拆解</th></tr></thead>
+            <thead>
+              <tr>
+                <th colspan="2">Gemini 原始高光评分拆解</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr><td>raw_model_score</td><td>${esc(Number(ph.raw_model_score || 0).toFixed(3))}</td></tr>
-              <tr><td>outcome_payoff</td><td>${esc(Number(modelBreakdown.outcome_payoff || 0).toFixed(3))}</td></tr>
-              <tr><td>action_intensity</td><td>${esc(Number(modelBreakdown.action_intensity || 0).toFixed(3))}</td></tr>
-              <tr><td>narrative_completeness</td><td>${esc(Number(modelBreakdown.narrative_completeness || 0).toFixed(3))}</td></tr>
-              <tr><td>visual_distinctiveness</td><td>${esc(Number(modelBreakdown.visual_distinctiveness || 0).toFixed(3))}</td></tr>
-              <tr><td>emotional_value</td><td>${esc(Number(modelBreakdown.emotional_value || 0).toFixed(3))}</td></tr>
-              <tr><td>editability</td><td>${esc(Number(modelBreakdown.editability || 0).toFixed(3))}</td></tr>
+              <tr><td>raw_model_score<br/><span style="color:#5f7c9a;font-size:12px;">Gemini 原始综合分</span></td><td>${esc(Number(ph.raw_model_score || 0).toFixed(3))}</td></tr>
+              <tr><td>outcome_payoff<br/><span style="color:#5f7c9a;font-size:12px;">结果兑现度</span></td><td>${esc(Number(modelBreakdown.outcome_payoff || 0).toFixed(3))}</td></tr>
+              <tr><td>action_intensity<br/><span style="color:#5f7c9a;font-size:12px;">动作强度</span></td><td>${esc(Number(modelBreakdown.action_intensity || 0).toFixed(3))}</td></tr>
+              <tr><td>narrative_completeness<br/><span style="color:#5f7c9a;font-size:12px;">叙事完整性</span></td><td>${esc(Number(modelBreakdown.narrative_completeness || 0).toFixed(3))}</td></tr>
+              <tr><td>visual_distinctiveness<br/><span style="color:#5f7c9a;font-size:12px;">视觉独特性</span></td><td>${esc(Number(modelBreakdown.visual_distinctiveness || 0).toFixed(3))}</td></tr>
+              <tr><td>emotional_value<br/><span style="color:#5f7c9a;font-size:12px;">情绪 / 反应价值</span></td><td>${esc(Number(modelBreakdown.emotional_value || 0).toFixed(3))}</td></tr>
+              <tr><td>editability<br/><span style="color:#5f7c9a;font-size:12px;">可剪辑性</span></td><td>${esc(Number(modelBreakdown.editability || 0).toFixed(3))}</td></tr>
             </tbody>
           </table>
+        </div>
+      ` : '';
+      const editorialRiskBlock = editorialRisk ? `
+        <div class="notice risk-card">
+          <strong>Editorial Risk</strong><br/>
+          <span style="color:#5f7c9a;">Has Issue</span>: ${esc(editorialRisk.present ? 'Yes' : 'No')}<br/>
+          <span style="color:#5f7c9a;">Types</span>:
+          <div class="risk-tags">
+            ${(editorialRisk.present ? safeArray(editorialRisk.types) : []).map((v) => `<span class="risk-tag">${esc(v)}</span>`).join('') || `<span class="risk-tag">${esc(editorialRisk.present ? '—' : 'None')}</span>`}
+          </div>
+          <div style="margin-top:10px;color:#5f7c9a;font-size:12px;">
+            ${editorialRisk.present ? '高光里检测到后续剪辑复用时需要注意的问题。' : '当前高光未检测到明显的剪辑风险问题。'}
+          </div>
+        </div>
+      ` : `<div class="notice risk-card"><strong>Editorial Risk</strong><br/><span style="color:#5f7c9a;">Has Issue</span>: Unknown<div style="margin-top:10px;color:#5f7c9a;font-size:12px;">当前结果包尚未提供高光风险诊断。</div></div>`;
+      const templateScoreBlock = ['MVP-01', 'MVP-02', 'MVP-03'].some((key) => templateScores[key]) ? `
+        <div class="template-score-row">
+          ${['MVP-01', 'MVP-02', 'MVP-03'].map((key) => {
+            const row = templateScores[key] || null;
+            if (!row) return '';
+            const formulaLines = safeArray(row.formula_lines);
+            const mathLines = formulaLines.filter((line) => String(line || '').includes('=')).map(renderFormulaLine).join('');
+            const noteLines = formulaLines.filter((line) => !String(line || '').includes('=')).map((line) => `<div class="formula-note">${esc(line)}</div>`).join('');
+            return `
+              <div class="template-score-pill">
+                <span>${esc(`${key}模板下片段分数=${Number(row.score_100 || 0).toFixed(1)}`)}</span>
+                <div class="template-score-tip">
+                  <div class="tip-title">${esc(key)} Segment Fit</div>
+                  <div class="tip-line"><strong>Role Hint</strong>: ${esc(row.role_hint || '—')}</div>
+                  ${row.role_reason ? `<div class="tip-line"><strong>Role Reason</strong>: ${esc(row.role_reason)}</div>` : ''}
+                  ${mathLines}
+                  ${noteLines}
+                </div>
+              </div>
+            `;
+          }).join('')}
         </div>
       ` : '';
       const highlightMeta = ph ? `
@@ -1143,7 +1405,10 @@
           <div class="kv"><div class="k">Gemini Raw Score</div><div class="v">${esc(Number(ph.raw_model_score || 0).toFixed(3))}</div></div>
           <div class="kv"><div class="k">Highlight Title</div><div class="v">${esc(ph.title || '')}</div></div>
         </div>
-        <div class="notice" style="margin-top:10px;"><strong>Highlight Reasoning</strong><br/>${esc(ph.reason || '')}</div>
+        <div class="notice" style="margin-top:10px;">
+          <strong>Highlight Reasoning</strong><br/>${esc(ph.reason || '')}
+        </div>
+        ${templateScoreBlock}
         ${modelBreakdownBlock}
       ` : '<div class="chips"><span class="chip">No highlight window</span></div>';
       return `
@@ -1158,18 +1423,23 @@
             <div class="kv"><div class="k">Shot</div><div class="v">${esc(editor.shot_size_mvp || seg.shot_size || '')}</div></div>
             <div class="kv"><div class="k">Actions</div><div class="v">${esc(safeArray(seg.actions).slice(0, 5).join(' / '))}</div></div>
             <div class="kv"><div class="k">Scene</div><div class="v">${esc(safeArray(seg.scene).slice(0, 3).join(' / '))}</div></div>
-            <div class="kv"><div class="k">Action Peak (Global)</div><div class="v">${fmtSec(editor.action_peak_global_s || 0)}<br/>${esc(editor.action_peak_reason || '')}</div></div>
+            <div class="kv"><div class="k">Action Peak (Global)</div><div class="v">${fmtSec(editor.action_peak_global_s || (Number(seg.global_start_s || 0) + Number(editor.action_peak_s || 0)))}<br/>${esc(editor.action_peak_reason || '')}</div></div>
             <div class="kv"><div class="k">Understanding</div><div class="v">${esc(seg.primary_understanding_source || '')}</div></div>
           </div>
           <div class="chips">
             ${safeArray(seg.subjects).slice(0, 4).map((v) => `<span class="chip">${esc(v)}</span>`).join('')}
             ${safeArray(seg.events).slice(0, 4).map((v) => `<span class="chip">${esc(v)}</span>`).join('')}
           </div>
-          <div class="action-row">
+          <div class="segment-actions">
             <button class="action-btn" onclick="window.__jumpSource(${Number(seg.global_start_s || 0)}, '#step1SourcePlayer')">跳到片段</button>
-            <button class="action-btn secondary" onclick="window.__jumpSource(${Number(ph ? (ph.global_start_s || ph.start_s || 0) : (seg.global_start_s || 0))}, '#step1SourcePlayer')">跳到高光 / Peak</button>
+            <button class="action-btn secondary" onclick="window.__jumpSource(${Number(ph ? (ph.global_start_s || ph.start_s || 0) : (Number(seg.global_start_s || 0) + Number(editor.action_peak_s || 0)))}, '#step1SourcePlayer')">跳到高光 / Peak</button>
+            ${minimalAction ? `<button class="action-btn secondary" onclick="window.__jumpSource(${actionLoopStart}, '#step1SourcePlayer')">跳到最小动作</button>` : ''}
           </div>
-          ${previewBlock}
+          <div class="segment-media-row">
+            ${highlightPreviewBlock}
+            ${actionPreviewBlock}
+            ${editorialRiskBlock}
+          </div>
           ${highlightMeta}
         </div>
       `;
@@ -1223,26 +1493,26 @@
       root.innerHTML = `
         <div class="panel">
           <div class="section-title">Step 3 · 片段整理合成分析</div>
-          <div class="section-sub">这里展示 Gemini 对三种骨架的匹配判断、推荐理由和高光驱动的结构化 reasoning summary。</div>
+          <div class="section-sub">这里展示 Gemini 对三种骨架的匹配判断、推荐理由、候选片段和结构化 reasoning summary。</div>
           ${recommendation ? `
             <div class="notice ok">当前推荐骨架：<strong>${esc((rec.recommended_template_id || recommendation.template_id || ''))} ${esc(recommendation.label || '')}</strong>。评分 ${esc(rec.recommendation_score || recommendation.score || '')}，理由：${esc(rec.recommendation_reason || recommendation.reason || '')}</div>
           ` : `<div class="notice warn">当前没有模板评分结果。</div>`}
           <div class="cards" style="margin-top:12px;">
-            <div class="stat"><div class="k">Provider</div><div class="v" style="font-size:15px;">${esc(analysis.provider || '-')}</div></div>
+            <div class="stat"><div class="k">Provider</div><div class="v" style="font-size:15px;">${esc(tr.analysis ? (analysis.provider || '-') : 'rule')}</div></div>
             <div class="stat"><div class="k">Content Type</div><div class="v" style="font-size:15px;">${esc(videoJudge.content_type || '-')}</div></div>
-            <div class="stat"><div class="k">Story Potential</div><div class="v">${videoJudge.story_potential != null ? esc(Number(videoJudge.story_potential).toFixed(2)) : '-'}</div></div>
-            <div class="stat"><div class="k">Highlight Density</div><div class="v">${videoJudge.highlight_density != null ? esc(Number(videoJudge.highlight_density).toFixed(2)) : '-'}</div></div>
-            <div class="stat"><div class="k">Atmosphere Strength</div><div class="v">${videoJudge.atmosphere_strength != null ? esc(Number(videoJudge.atmosphere_strength).toFixed(2)) : '-'}</div></div>
+            <div class="stat"><div class="k">Story Potential</div><div class="v">${videoJudge.story_potential != null && videoJudge.story_potential !== '' ? esc(Number(videoJudge.story_potential).toFixed(2)) : '-'}</div></div>
+            <div class="stat"><div class="k">Highlight Density</div><div class="v">${videoJudge.highlight_density != null && videoJudge.highlight_density !== '' ? esc(Number(videoJudge.highlight_density).toFixed(2)) : '-'}</div></div>
+            <div class="stat"><div class="k">Atmosphere Strength</div><div class="v">${videoJudge.atmosphere_strength != null && videoJudge.atmosphere_strength !== '' ? esc(Number(videoJudge.atmosphere_strength).toFixed(2)) : '-'}</div></div>
           </div>
           <div class="grid" style="margin-top:12px;">
             <div class="kv"><div class="k">Core Subject</div><div class="v">${esc(videoJudge.core_subject || '-')}</div></div>
-            <div class="kv"><div class="k">Main Editing Risk</div><div class="v">${esc(videoJudge.editing_risk || '-')}</div></div>
+            <div class="kv"><div class="k">Main Editing Risk</div><div class="v">${esc(videoJudge.editing_risk || analysis.error || '-')}</div></div>
             <div class="kv"><div class="k">Opening Strategy</div><div class="v">${esc(rec.opening_strategy || '-')}</div></div>
             <div class="kv"><div class="k">Middle Strategy</div><div class="v">${esc(rec.middle_strategy || '-')}</div></div>
             <div class="kv"><div class="k">Ending Strategy</div><div class="v">${esc(rec.ending_strategy || '-')}</div></div>
             <div class="kv"><div class="k">Secondary Template</div><div class="v">${esc(rec.secondary_template_id || '-')}</div></div>
           </div>
-          <div class="grid" style="margin-top:12px;">
+          <div class="split" style="margin-top:12px;">
             <div>
               <div class="section-title" style="font-size:16px;">Decision Trace</div>
               <div class="trace">${trace.map((row) => `<div class="trace-step"><h4>${esc(row.title || '')}</h4><p>${esc(row.detail || '')}</p></div>`).join('')}</div>
@@ -1257,7 +1527,37 @@
                       <span class="score-badge">Score ${esc(row.score)}</span>
                     </div>
                     <div style="margin-top:10px; font-size:13px; line-height:1.55;">${esc(row.why_fit || row.reason || '')}</div>
-                    ${safeArray(row.candidate_segments).length ? `<div class="chips" style="margin-top:10px;">${safeArray(row.candidate_segments).map((segId) => `<span class="chip">${esc(segId)}</span>`).join('')}</div>` : ''}
+                    ${(safeArray(row.strengths).length || safeArray(row.risks).length || safeArray(row.candidate_segments).length) ? `
+                      <div class="grid" style="margin-top:12px;">
+                        <div class="kv"><div class="k">Strengths</div><div class="v">${esc(safeArray(row.strengths).join(' / ') || '-')}</div></div>
+                        <div class="kv"><div class="k">Risks</div><div class="v">${esc(safeArray(row.risks).join(' / ') || '-')}</div></div>
+                      </div>
+                      <div class="chips" style="margin-top:10px;">
+                        ${safeArray(row.candidate_segments).map((segId) => `<span class="chip">${esc(segId)}</span>`).join('')}
+                      </div>
+                    ` : ''}
+                    ${safeArray(row.segment_reasoning).length ? `
+                      <div class="table-wrap" style="margin-top:12px;max-height:220px;">
+                        <table class="table">
+                          <thead>
+                            <tr>
+                              <th>Segment</th>
+                              <th>Role</th>
+                              <th>Reasoning Summary</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${safeArray(row.segment_reasoning).map((item) => `
+                              <tr>
+                                <td>${esc(item.segment_id || '')}</td>
+                                <td>${esc(item.role || '')}</td>
+                                <td>${esc(item.reason || '')}</td>
+                              </tr>
+                            `).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    ` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -1266,7 +1566,8 @@
         </div>
         <div class="panel">
           <div class="section-title">候选片段评分表 / Segment Ranking</div>
-          <div class="table-wrap">
+          <div class="section-sub">按照 editor_mvp.total_score 排序，方便理解哪些素材更容易进入骨架拼接。</div>
+          <div class="table-wrap segment-ranking-wrap">
             <table class="table">
               <thead><tr><th>Seg</th><th>Time</th><th>Subject</th><th>Shot</th><th>Score</th><th>Action Peak</th></tr></thead>
               <tbody>
@@ -1278,7 +1579,7 @@
                     <td>${esc(editor.primary_subject || '')}</td>
                     <td>${esc(editor.shot_size_mvp || '')}</td>
                     <td>${esc(editor.total_score || '')} / sev ${esc(editor.quality_sev || '')}</td>
-                    <td>${fmtSec(editor.action_peak_global_s || 0)}<br/>${esc(editor.action_peak_reason || '')}</td>
+                    <td>${fmtSec(editor.action_peak_global_s || (Number(seg.global_start_s || 0) + Number(editor.action_peak_s || 0)))}<br/>${esc(editor.action_peak_reason || '')}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -1328,11 +1629,12 @@
       root.innerHTML = `
         <div class="panel">
           <div class="section-title">Step 4 · 剪辑合成与 EDL</div>
-          <div class="section-sub">查看最终合成视频、EDL 节点和从原始视频中提取素材的位置关系。</div>
+          <div class="section-sub">查看最终合成视频、EDL 节点和从原始视频中提取素材的位置关系。点击时间条可直接跳原视频。</div>
           <div class="template-select">
             ${outputs.map((out) => `
               <button class="template-pill ${selected && selected.template_id === out.template_id ? 'active' : ''}" data-template-id="${esc(out.template_id || '')}">
                 <div class="step-name">${esc(out.template_id || '')} ${esc(out.label || '')}</div>
+                <div class="step-desc">${fmtSec(out.duration_s || 0)} · ${esc(out.node_count || 0)} nodes</div>
               </button>`).join('')}
           </div>
           ${selected ? `
@@ -1350,6 +1652,7 @@
         </div>
         <div class="panel">
           <div class="section-title">EDL Nodes</div>
+          <div class="section-sub">逐节点展示剪辑角色、原视频取材位置、局部 in/out、action peak 和对应片段摘要。</div>
           <div class="edl-list">
             ${nodes.map((node) => `
               <div class="edl-node">
@@ -1361,7 +1664,7 @@
                   <div class="kv"><div class="k">Action Peak</div><div class="v">${fmtSec(node.action_peak_s || 0)}</div></div>
                 </div>
                 <div class="edl-summary">${esc(node.summary || '')}</div>
-                <div class="action-row"><button class="action-btn" onclick="window.__jumpSource(${Number(node.source_global_in_s || 0)}, '#step4SourcePlayer')">跳到原视频来源</button></div>
+                <div class="segment-actions"><button class="action-btn" onclick="window.__jumpSource(${Number(node.source_global_in_s || 0)}, '#step4SourcePlayer')">跳到原视频来源</button></div>
               </div>
             `).join('')}
           </div>
