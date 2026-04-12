@@ -605,6 +605,68 @@
       overflow: hidden;
     }
     .sequence-track { margin-top: 14px; }
+    .audio-track {
+      position: relative;
+      margin-top: 8px;
+      height: 52px;
+      border-radius: 12px;
+      border: 1px solid rgba(16,35,59,0.08);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.95), rgba(241,246,252,0.98));
+      display: flex;
+      align-items: center;
+      gap: 1px;
+      padding: 6px 8px;
+      overflow: hidden;
+    }
+    .audio-bars {
+      position: absolute;
+      inset: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 1px;
+    }
+    .audio-track.output {
+      background: linear-gradient(180deg, rgba(241,251,247,0.98), rgba(232,245,238,0.98));
+    }
+    .audio-bar {
+      flex: 1 1 0;
+      align-self: center;
+      border-radius: 999px;
+      min-width: 2px;
+      background: rgba(36,93,156,0.72);
+      opacity: 0.88;
+    }
+    .audio-track.output .audio-bar {
+      background: rgba(36,111,72,0.82);
+    }
+    .audio-fade-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      background: linear-gradient(90deg, rgba(245,184,82,0.10), rgba(245,184,82,0.36));
+      border-left: 1px dashed rgba(160,89,34,0.45);
+      pointer-events: none;
+    }
+    .audio-track-empty {
+      margin-top: 8px;
+      border-radius: 12px;
+      border: 1px dashed rgba(16,35,59,0.14);
+      background: rgba(250,252,255,0.98);
+      color: var(--sub);
+      font-size: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+    .audio-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--sub);
+      font-size: 11px;
+      margin-top: 6px;
+    }
     .timeline-bar {
       position: absolute;
       top: 8px;
@@ -1110,6 +1172,49 @@
       return { available: true, nodes };
     }
 
+    async function buildAudioWaveformFromUrl(url, bins = 120) {
+      if (!url) return {};
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return {};
+      let ctx = null;
+      try {
+        const resp = await fetch(url);
+        const buffer = await resp.arrayBuffer();
+        ctx = new AudioCtx();
+        const audioBuffer = await ctx.decodeAudioData(buffer.slice(0));
+        const duration = Number(audioBuffer.duration || 0);
+        const channels = Number(audioBuffer.numberOfChannels || 0);
+        const length = Number(audioBuffer.length || 0);
+        if (!duration || !channels || !length) return {};
+        const channelData = [];
+        for (let c = 0; c < channels; c += 1) channelData.push(audioBuffer.getChannelData(c));
+        const outBins = [];
+        for (let idx = 0; idx < bins; idx += 1) {
+          const start = Math.floor(length * idx / bins);
+          const end = Math.max(start + 1, Math.floor(length * (idx + 1) / bins));
+          let peak = 0;
+          for (let i = start; i < end; i += 1) {
+            let mixed = 0;
+            for (let c = 0; c < channels; c += 1) mixed += channelData[c][i] || 0;
+            mixed /= channels;
+            const mag = Math.abs(mixed);
+            if (mag > peak) peak = mag;
+          }
+          outBins.push(Number(peak.toFixed(4)));
+        }
+        return {
+          bins: outBins,
+          duration_s: Number(duration.toFixed(3)),
+        };
+      } catch (err) {
+        return {};
+      } finally {
+        if (ctx && typeof ctx.close === 'function') {
+          try { await ctx.close(); } catch (err) { /* noop */ }
+        }
+      }
+    }
+
     async function buildBundle(indexObj) {
       state.sourceVideoUrl = URL.createObjectURL(state.sourceVideoFile);
       const templateMatchAnalysis = await loadJsonEntry('template_outputs/template_match_analysis.json', [
@@ -1191,6 +1296,7 @@
           ...out,
           label: out.label || (safeArray(templateRenderings.scores).find((row) => String(row.template_id || '') === templateId) || {}).label || templateId,
           video_url: videoUrl,
+          audio_waveform: await buildAudioWaveformFromUrl(videoUrl),
           duration_s: out.duration_s != null ? out.duration_s : safeArray(edl.nodes).reduce((acc, node) => acc + Number(node.duration_s || 0), 0),
           node_count: out.node_count != null ? out.node_count : safeArray(edl.nodes).length,
           edl,
@@ -1617,6 +1723,31 @@
       }).join('');
     }
 
+    function renderAudioTrack(waveform, kind, duration, fadeoutS = 0) {
+      const wf = waveform || {};
+      const bins = safeArray(wf.bins);
+      if (!bins.length) {
+        return `<div class="audio-track-empty">暂无音频波形数据</div>`;
+      }
+      const bars = bins.map((v) => {
+        const h = Math.max(8, Math.min(100, Math.round(Number(v || 0) * 100)));
+        return `<div class="audio-bar" style="height:${h}%"></div>`;
+      }).join('');
+      const totalDuration = Number(wf.duration_s || duration || 0);
+      const fadeoutDuration = Math.max(0, Number(fadeoutS || 0));
+      const fadePct = totalDuration > 0 && fadeoutDuration > 0 ? Math.max(0, Math.min(100, (fadeoutDuration / totalDuration) * 100)) : 0;
+      return `
+        <div class="audio-track ${kind === 'output' ? 'output' : ''}">
+          <div class="audio-bars">${bars}</div>
+          ${kind === 'output' && fadePct > 0 ? `<div class="audio-fade-zone" style="width:${fadePct}%;"></div>` : ''}
+        </div>
+        <div class="audio-meta">
+          <span>${kind === 'output' ? '合成片音频波形 / Output Audio Waveform' : '原视频音频波形 / Source Audio Waveform'}</span>
+          <span>${fmtSec(totalDuration)}${kind === 'output' && fadeoutDuration > 0 ? ` · Fadeout ${fmtSec(fadeoutDuration)}` : ''}</span>
+        </div>
+      `;
+    }
+
     function renderStep4() {
       const root = document.getElementById('step4');
       const bundle = state.bundle || {};
@@ -1626,6 +1757,8 @@
       const sourceVideo = bundle.video || {};
       const nodes = safeArray((((selected || {}).edl) || {}).nodes);
       const finalDuration = Number((selected || {}).duration_s || 0);
+      const music = (((selected || {}).music_generation) || {});
+      const audioSelection = music.selection || {};
       root.innerHTML = `
         <div class="panel">
           <div class="section-title">Step 4 · 剪辑合成与 EDL</div>
@@ -1646,6 +1779,7 @@
               <div class="section-sub" style="margin:14px 0 8px;">合成片内部顺序时间轴 / Output Sequence Timeline</div>
               <div class="timeline-scale"><span class="scale-left">00:00:00.00</span><span class="scale-right">${fmtSec(finalDuration)}</span></div>
               <div class="sequence-track">${renderTimelineBars(nodes, finalDuration, 'sequence')}</div>
+              ${renderAudioTrack(selected.audio_waveform, 'output', finalDuration, Number(audioSelection.trim_fadeout_s || 0))}
             </div>
             <div style="margin-top:14px;"><video class="final-video step4-video" controls preload="metadata" src="${esc(selected.video_url || '')}"></video></div>
           ` : `<div class="notice warn" style="margin-top:14px;">当前没有模板输出可展示。</div>`}
